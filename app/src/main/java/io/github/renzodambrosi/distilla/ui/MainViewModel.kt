@@ -40,6 +40,7 @@ import io.github.renzodambrosi.distilla.data.RulesRepository
 import io.github.renzodambrosi.distilla.playback.PlaybackBus
 import io.github.renzodambrosi.distilla.playback.PlaybackService
 import io.github.renzodambrosi.distilla.playback.QueueMedia
+import io.github.renzodambrosi.distilla.playback.TtsPlayer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -388,6 +389,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Back to the start of the story, or to the previous one if just started. */
     fun previous() = withController { it.seekToPrevious() }
+
+    /** One paragraph back / forward in the story being read. */
+    fun paragraphBack() = withController { it.seekBack() }
+    fun paragraphForward() = withController { it.seekForward() }
+
+    /** Jumps to paragraph [index] (0-based) of the story being read. */
+    fun seekParagraph(index: Int) = withController { it.seekTo(TtsPlayer.positionMsOf(index)) }
 
     fun playQueueItem(index: Int) = withController { c ->
         c.ensurePrepared()

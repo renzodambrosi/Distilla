@@ -110,6 +110,9 @@ class TtsPlayer(context: Context) : SimpleBasePlayer(Looper.getMainLooper()), Tt
         val state = if (items.isEmpty() && playbackState != Player.STATE_IDLE) Player.STATE_ENDED else playbackState
         val builder = State.Builder()
             .setAvailableCommands(COMMANDS)
+            // "Rewind" / "fast forward" (notification, Bluetooth, car): one paragraph
+            .setSeekBackIncrementMs(1000)
+            .setSeekForwardIncrementMs(1000)
             .setPlayWhenReady(playWhenReady, playWhenReadyReason)
             .setPlaybackState(state)
             .setPlaybackSuppressionReason(
@@ -256,6 +259,7 @@ class TtsPlayer(context: Context) : SimpleBasePlayer(Looper.getMainLooper()), Tt
             resetStory(chunkOf(positionMs))
         } else {
             chunk = chunkOf(positionMs).let { if (chunks.isEmpty()) it else it.coerceIn(0, chunks.lastIndex) }
+            publishProgress()   // also while paused: the screens show the new paragraph
         }
         if (playbackState == Player.STATE_ENDED) playbackState = Player.STATE_READY
         startCurrent()
@@ -490,6 +494,8 @@ class TtsPlayer(context: Context) : SimpleBasePlayer(Looper.getMainLooper()), Tt
             Player.COMMAND_STOP,
             Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
             Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+            Player.COMMAND_SEEK_BACK,
+            Player.COMMAND_SEEK_FORWARD,
             Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
             Player.COMMAND_SEEK_TO_PREVIOUS,
             Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,

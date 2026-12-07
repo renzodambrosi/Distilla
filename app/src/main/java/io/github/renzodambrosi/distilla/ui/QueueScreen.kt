@@ -23,6 +23,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.SkipNext
@@ -32,7 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Slider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -46,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -191,11 +194,26 @@ private fun Controls(vm: MainViewModel, now: NowPlaying, progress: io.github.ren
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(playerStatus(now, progress), style = MaterialTheme.typography.bodySmall)
-            if (progress.total > 0 && !now.ended) {
-                LinearProgressIndicator(
-                    progress = { (progress.chunk + 1f) / progress.total },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+            // While dragging the bar: the paragraph it will jump to
+            var dragging by remember { mutableStateOf<Float?>(null) }
+            val drag = dragging
+            Text(
+                if (drag != null) stringResource(R.string.paragraph, drag.roundToInt(), progress.total)
+                else playerStatus(now, progress),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (progress.total > 1 && !now.ended) {
+                Slider(
+                    value = drag ?: (progress.chunk + 1f),
+                    onValueChange = { dragging = it },
+                    onValueChangeFinished = {
+                        dragging?.let { vm.seekParagraph(it.roundToInt() - 1) }
+                        dragging = null
+                    },
+                    valueRange = 1f..progress.total.toFloat(),
+                    // One tick per paragraph; long stories get a plain bar (ticks would merge)
+                    steps = if (progress.total <= 30) progress.total - 2 else 0,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             Row(
@@ -207,12 +225,16 @@ private fun Controls(vm: MainViewModel, now: NowPlaying, progress: io.github.ren
                 IconButton(onClick = vm::previous) {
                     Icon(Icons.Default.SkipPrevious, contentDescription = stringResource(R.string.tts_previous), modifier = Modifier.size(32.dp))
                 }
+                IconButton(onClick = vm::paragraphBack) {
+                    Icon(Icons.Default.FastRewind, contentDescription = stringResource(R.string.tts_paragraph_back), modifier = Modifier.size(32.dp))
+                }
                 PlayPauseButton(now, vm::togglePlay, Modifier.size(56.dp))
+                IconButton(onClick = vm::paragraphForward) {
+                    Icon(Icons.Default.FastForward, contentDescription = stringResource(R.string.tts_paragraph_forward), modifier = Modifier.size(32.dp))
+                }
                 IconButton(onClick = vm::next, enabled = now.current < now.queue.lastIndex) {
                     Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.tts_next), modifier = Modifier.size(32.dp))
                 }
-                // Keeps the row symmetric with the speed button
-                Spacer(Modifier.width(48.dp))
             }
         }
     }

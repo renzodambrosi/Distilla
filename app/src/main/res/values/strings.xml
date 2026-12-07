@@ -185,6 +185,8 @@
     <string name="remove_from_queue">Remove from the queue</string>
     <string name="tts_next">Next story</string>
     <string name="tts_previous">Previous</string>
+    <string name="tts_paragraph_back">Previous paragraph</string>
+    <string name="tts_paragraph_forward">Next paragraph</string>
     <string name="loading_story">Loading the story…</string>
     <string name="paragraph">Paragraph %1$d of %2$d</string>
     <string name="now_reading">Now reading</string>

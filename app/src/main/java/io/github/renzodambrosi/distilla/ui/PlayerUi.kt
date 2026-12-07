@@ -3,16 +3,14 @@ package io.github.renzodambrosi.distilla.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,15 +77,9 @@ fun MiniPlayer(vm: MainViewModel, modifier: Modifier = Modifier) {
             Row(
                 Modifier
                     .clickable(onClickLabel = openLabel, onClick = vm::openQueue)
-                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.QueueMusic,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         item.title.ifBlank { item.host },
@@ -108,9 +100,13 @@ fun MiniPlayer(vm: MainViewModel, modifier: Modifier = Modifier) {
                     onClick = vm::cycleSpeed,
                     modifier = Modifier.semantics { contentDescription = speedDescription },
                 ) { Text(speedLabel(now.speed), style = MaterialTheme.typography.labelLarge) }
+                // Paragraph back / forward while reading; next story is in the queue screen
+                IconButton(onClick = vm::paragraphBack) {
+                    Icon(Icons.Default.FastRewind, contentDescription = stringResource(R.string.tts_paragraph_back))
+                }
                 PlayPauseButton(now, vm::togglePlay)
-                IconButton(onClick = vm::next, enabled = now.current < now.queue.lastIndex) {
-                    Icon(Icons.Default.SkipNext, contentDescription = stringResource(R.string.tts_next))
+                IconButton(onClick = vm::paragraphForward) {
+                    Icon(Icons.Default.FastForward, contentDescription = stringResource(R.string.tts_paragraph_forward))
                 }
             }
         }

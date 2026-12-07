@@ -183,6 +183,8 @@
     <string name="remove_from_queue">Togli dalla coda</string>
     <string name="tts_next">Notizia successiva</string>
     <string name="tts_previous">Precedente</string>
+    <string name="tts_paragraph_back">Paragrafo precedente</string>
+    <string name="tts_paragraph_forward">Paragrafo successivo</string>
     <string name="loading_story">Caricamento della notizia…</string>
     <string name="paragraph">Paragrafo %1$d di %2$d</string>
     <string name="now_reading">In lettura</string>

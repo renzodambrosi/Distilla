@@ -2,15 +2,19 @@ package io.github.renzodambrosi.distilla.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -44,11 +48,28 @@ class PlaybackService : MediaLibraryService() {
         )
         session = MediaLibrarySession.Builder(this, player, LibraryCallback(player))
             .setSessionActivity(openQueue)
+            .setMediaButtonPreferences(paragraphButtons())
             .build()
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().also { it.setSmallIcon(R.drawable.ic_notification) }
         )
     }
+
+    /**
+     * Previous / next paragraph in the notification, lock screen and Android Auto, next to
+     * the previous / next story buttons. Custom commands rather than the player's "seek back /
+     * forward": the system media controls only show custom actions as extra buttons.
+     */
+    private fun paragraphButtons(): List<CommandButton> = listOf(
+        CommandButton.Builder(CommandButton.ICON_REWIND)
+            .setDisplayName(getString(R.string.tts_paragraph_back))
+            .setSessionCommand(PARAGRAPH_BACK)
+            .build(),
+        CommandButton.Builder(CommandButton.ICON_FAST_FORWARD)
+            .setDisplayName(getString(R.string.tts_paragraph_forward))
+            .setSessionCommand(PARAGRAPH_FORWARD)
+            .build(),
+    )
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
@@ -70,6 +91,30 @@ class PlaybackService : MediaLibraryService() {
     // ------------------------------------------------------------ media library (Android Auto)
 
     private inner class LibraryCallback(private val player: TtsPlayer) : MediaLibrarySession.Callback {
+
+        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
+            MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                        .add(PARAGRAPH_BACK)
+                        .add(PARAGRAPH_FORWARD)
+                        .build()
+                )
+                .build()
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            when (customCommand.customAction) {
+                PARAGRAPH_BACK.customAction -> player.seekBack()
+                PARAGRAPH_FORWARD.customAction -> player.seekForward()
+                else -> return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            }
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+        }
 
         private fun folder(id: String, title: String): MediaItem = MediaItem.Builder()
             .setMediaId(id)
@@ -183,5 +228,7 @@ class PlaybackService : MediaLibraryService() {
         const val QUEUE = "distilla:queue"
         const val RECENT = "distilla:recent"
         const val RECENT_LIMIT = 30
+        val PARAGRAPH_BACK = SessionCommand("distilla.PARAGRAPH_BACK", Bundle.EMPTY)
+        val PARAGRAPH_FORWARD = SessionCommand("distilla.PARAGRAPH_FORWARD", Bundle.EMPTY)
     }
 }
