@@ -12,6 +12,7 @@ import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.renzodambrosi.distilla.R
 import io.github.renzodambrosi.distilla.core.PlayQueue
 import io.github.renzodambrosi.distilla.core.QueueSnapshot
 import io.github.renzodambrosi.distilla.core.ChallengeRequiredException
@@ -32,11 +33,13 @@ import kotlinx.coroutines.launch
  * To Android it is an ordinary audio player: notification, lock screen, Bluetooth and
  * steering-wheel buttons, Android Auto. Each story is downloaded just before it is read
  * (the next one is prefetched), and split into paragraphs; the "position" in a story is
- * the paragraph: 1 second = 1 paragraph, so a seek bar jumps between paragraphs.
+ * the paragraph: paragraph N of a story with T paragraphs is at N seconds out of T, so
+ * the seek bar of the notification / Android Auto shows "where am I" in paragraphs.
  */
 @OptIn(UnstableApi::class)
 class TtsPlayer(context: Context) : SimpleBasePlayer(Looper.getMainLooper()), TtsEngine.Listener {
 
+    private val appContext = context.applicationContext
     private val prefs = Prefs(context)
     private val loader = ArticleLoader(context)
     private val engine = TtsEngine(context, this)
@@ -66,6 +69,7 @@ class TtsPlayer(context: Context) : SimpleBasePlayer(Looper.getMainLooper()), Tt
     private val maxChunk = (TextToSpeech.getMaxSpeechInputLength() - 100).coerceIn(500, 3900)
 
     init {
+        PlaybackBus.speed.value = speed
         restore()
         scope.launch {
             PlaybackBus.output.collect { out ->
@@ -87,11 +91,21 @@ class TtsPlayer(context: Context) : SimpleBasePlayer(Looper.getMainLooper()), Tt
 
         val playlist = items.mapIndexed { i, item ->
             val known = i == current && loadedUrl == item.mediaId && chunks.isNotEmpty()
-            MediaItemData.Builder(item.mediaId)
+            val data = MediaItemData.Builder(item.mediaId)
                 .setMediaItem(item)
                 .setIsSeekable(true)
                 .setDurationUs(if (known) chunks.size * 1_000_000L else C.TIME_UNSET)
-                .build()
+            if (known) {
+                // Second line of the notification / Android Auto: "Paragraph 3 of 22 · site"
+                val where = appContext.getString(R.string.paragraph, chunk + 1, chunks.size)
+                val host = item.mediaMetadata.artist?.toString().orEmpty()
+                data.setMediaMetadata(
+                    item.mediaMetadata.buildUpon()
+                        .setArtist(if (host.isEmpty()) where else "$where · $host")
+                        .build()
+                )
+            }
+            data.build()
         }
         val state = if (items.isEmpty() && playbackState != Player.STATE_IDLE) Player.STATE_ENDED else playbackState
         val builder = State.Builder()
@@ -102,14 +116,18 @@ class TtsPlayer(context: Context) : SimpleBasePlayer(Looper.getMainLooper()), Tt
                 if (suppressed) Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
                 else Player.PLAYBACK_SUPPRESSION_REASON_NONE
             )
-            .setPlaybackParameters(PlaybackParameters(speed))
+            // Not the reading speed: the position is the paragraph, so it must not move by itself.
+            // Notification, lock screen and Android Auto extrapolate the position at this speed
+            // while playing (the bar ran ahead and jumped back at each paragraph). The real
+            // speed reaches the app's screens through PlaybackBus.speed.
+            .setPlaybackParameters(FROZEN)
             // Media3 allows "loading" only outside IDLE / ENDED
             .setIsLoading(loadJob?.isActive == true && state != Player.STATE_IDLE && state != Player.STATE_ENDED)
             .setPlaylist(playlist)
         if (items.isNotEmpty()) {
             builder.setCurrentMediaItemIndex(current.coerceIn(0, items.lastIndex))
-            // Constant, not extrapolated with time: the "position" is the paragraph (1 s = 1 paragraph)
-            builder.setContentPositionMs(PositionSupplier.getConstant(chunk * 1000L))
+            // Constant, not extrapolated with time: the "position" is the paragraph
+            builder.setContentPositionMs(PositionSupplier.getConstant(positionMsOf(chunk)))
         }
         return builder.build()
     }
@@ -248,13 +266,16 @@ class TtsPlayer(context: Context) : SimpleBasePlayer(Looper.getMainLooper()), Tt
     override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {
         speed = playbackParameters.speed.coerceIn(0.5f, 3.0f)
         prefs.speechRate = speed
+        PlaybackBus.speed.value = speed
         if (speakingGen != null) restartSpeech()
         return done()
     }
 
     // ------------------------------------------------------------ reading
 
-    private fun chunkOf(positionMs: Long) = if (positionMs == C.TIME_UNSET || positionMs < 0) 0 else (positionMs / 1000).toInt()
+    /** Paragraph (0-based) at a position of the seek bar: 0:01 … 0:01.999 = first paragraph. */
+    private fun chunkOf(positionMs: Long) =
+        if (positionMs == C.TIME_UNSET || positionMs < 1000) 0 else (positionMs / 1000 - 1).toInt()
 
     /** Forgets the text of the current story (it stays in the cache) and starts it at [fromChunk]. */
     private fun resetStory(fromChunk: Int) {
@@ -456,8 +477,14 @@ class TtsPlayer(context: Context) : SimpleBasePlayer(Looper.getMainLooper()), Tt
 
     private fun done(): ListenableFuture<*> = Futures.immediateVoidFuture()
 
-    private companion object {
-        val COMMANDS: Player.Commands = Player.Commands.Builder().addAll(
+    companion object {
+        /** Position of paragraph [chunk] (0-based): paragraph N of T is at N s of T s, the last one fills the bar. */
+        fun positionMsOf(chunk: Int): Long = (chunk + 1) * 1000L
+
+        /** Reported to Media3 instead of the reading speed (it must be > 0): ~4 ms per hour of drift. */
+        private val FROZEN = PlaybackParameters(1e-6f)
+
+        private val COMMANDS: Player.Commands = Player.Commands.Builder().addAll(
             Player.COMMAND_PLAY_PAUSE,
             Player.COMMAND_PREPARE,
             Player.COMMAND_STOP,

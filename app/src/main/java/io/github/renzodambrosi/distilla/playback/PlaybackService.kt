@@ -173,7 +173,7 @@ class PlaybackService : MediaLibraryService() {
             val saved = PlayQueue.fromJson(Prefs(this@PlaybackService).queueJson)
             if (saved.items.isEmpty()) return Futures.immediateFailedFuture(UnsupportedOperationException("empty queue"))
             return Futures.immediateFuture(
-                MediaSession.MediaItemsWithStartPosition(saved.items.map(QueueMedia::item), saved.current, saved.chunk * 1000L)
+                MediaSession.MediaItemsWithStartPosition(saved.items.map(QueueMedia::item), saved.current, TtsPlayer.positionMsOf(saved.chunk))
             )
         }
     }

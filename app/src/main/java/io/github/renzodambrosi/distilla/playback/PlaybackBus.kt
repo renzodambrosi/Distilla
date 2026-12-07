@@ -41,6 +41,9 @@ object PlaybackBus {
 
     val progress = MutableStateFlow(Progress())
 
+    /** Reading speed (1×, 1.5×, 2×): Media3 is told a frozen speed, so the paragraph bar doesn't drift. */
+    val speed = MutableStateFlow(1f)
+
     private val _notice = MutableStateFlow<Notice?>(null)
     val notice: StateFlow<Notice?> = _notice
     fun post(n: Notice) { _notice.value = n }

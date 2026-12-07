@@ -180,6 +180,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             c.addListener(playerListener)
             refresh(c)
         }
+        // The reading speed isn't in the Media3 state (see TtsPlayer): it comes from the service
+        viewModelScope.launch { PlaybackBus.speed.collect { s -> _now.value = _now.value.copy(speed = s) } }
         val day = 24 * 60 * 60 * 1000L
         if (prefs.autoSync && prefs.remoteUrl.isNotBlank() && System.currentTimeMillis() - prefs.lastSync > day) {
             syncNow()
@@ -325,7 +327,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             playing = p.playWhenReady,
             buffering = p.playbackState == Player.STATE_BUFFERING,
             ended = p.playbackState == Player.STATE_ENDED,
-            speed = p.playbackParameters.speed,
+            speed = PlaybackBus.speed.value,
         )
     }
 
@@ -403,7 +405,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Cycles 1× → 1.5× → 2× → 1×. */
     fun cycleSpeed() = withController { c ->
-        val speed = c.playbackParameters.speed
+        val speed = PlaybackBus.speed.value
         c.setPlaybackSpeed(SPEECH_RATES.firstOrNull { it > speed + 0.01f } ?: SPEECH_RATES.first())
     }
 
