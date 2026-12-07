@@ -1,0 +1,1 @@
+Lettura vocale: pulsanti per il paragrafo precedente e successivo in notifica, schermata di blocco, Android Auto e nel mini-lettore (anche con i tasti avanti/indietro veloce di cuffie e auto). Nella coda di ascolto la barra si può trascinare per saltare a un paragrafo.

@@ -1,0 +1,1 @@
+Text-to-speech: previous and next paragraph buttons in the notification, lock screen, Android Auto and the mini player (also with the rewind / fast-forward keys of headsets and cars). In the listening queue the bar can be dragged to jump to a paragraph.
