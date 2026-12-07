@@ -1,0 +1,1 @@
+Text-to-speech: the progress bar in the notification, lock screen and Android Auto follows the paragraphs and no longer jumps back and forth. Below the title it shows "Paragraph 3 of 16"; tapping the bar jumps to that paragraph.

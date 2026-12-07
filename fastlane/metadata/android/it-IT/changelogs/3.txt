@@ -1,0 +1,1 @@
+Lettura vocale: la barra di avanzamento in notifica, schermata di blocco e Android Auto segue i paragrafi e non va più avanti e indietro. Sotto il titolo compare "Paragrafo 3 di 16"; toccando la barra si salta al paragrafo scelto.
