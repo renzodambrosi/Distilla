@@ -89,7 +89,12 @@ object ArticleExtractor {
             .timeout(20_000)
             .maxBodySize(15 * 1024 * 1024)
             .execute()
-        if (res.statusCode() >= 400) throw HttpErrorException(res.statusCode(), res.header("Server"), url)
+        if (res.statusCode() >= 400) {
+            // The error page may be an anti-bot check (some answer 401 or other codes):
+            // then it is worth retrying with the browser engine, which can pass it
+            val challenge = runCatching { BrowserHints.isChallengePage(res.body()) }.getOrDefault(false)
+            throw HttpErrorException(res.statusCode(), res.header("Server"), url, challenge)
+        }
         return res.parse()
     }
 

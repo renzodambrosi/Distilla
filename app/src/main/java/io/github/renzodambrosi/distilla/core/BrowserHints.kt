@@ -5,12 +5,17 @@ import java.io.IOException
 /**
  * The site answered with an HTTP error. [server] is the "Server" response header
  * (e.g. "cloudflare"), useful to tell an anti-bot block from a missing page.
+ * [challenge]: the error page itself is an anti-bot check (whatever the status).
  */
-class HttpErrorException(val status: Int, val server: String?, val url: String) :
-    IOException("HTTP $status from ${server ?: "?"} for $url") {
+class HttpErrorException(
+    val status: Int,
+    val server: String?,
+    val url: String,
+    val challenge: Boolean = false,
+) : IOException("HTTP $status from ${server ?: "?"} for $url") {
 
     /** Typical answers of anti-bot protections: worth retrying with the browser engine. */
-    val looksBlocked: Boolean get() = status in BrowserHints.BLOCKED_STATUS
+    val looksBlocked: Boolean get() = challenge || status in BrowserHints.BLOCKED_STATUS
 }
 
 /** The browser engine didn't get the page in time (no anti-bot check seen: just a slow page). */
@@ -38,6 +43,7 @@ object BrowserHints {
         "ddos-guard",                                                           // DDoS-Guard
         "captcha-delivery.com",                                                 // DataDome
         "_incapsula_resource",                                                  // Imperva
+        "<title>bot check", "?create_challenge",                                // proof-of-work check (e.g. sentieriselvaggi.it, answers 401)
     )
 
     /**
