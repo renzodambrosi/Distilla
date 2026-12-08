@@ -1,0 +1,1 @@
+Siti protetti da antibot: Distilla ora supera anche i controlli che rispondono con un errore diverso dal solito (per esempio Sentieri Selvaggi), riprovando automaticamente con il motore browser.

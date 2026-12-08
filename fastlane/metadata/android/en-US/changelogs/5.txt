@@ -1,0 +1,1 @@
+Sites behind anti-bot checks: Distilla now also gets past checks that answer with an unusual error code (e.g. Sentieri Selvaggi), retrying automatically with the browser engine.
