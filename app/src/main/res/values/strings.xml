@@ -201,4 +201,24 @@
     <string name="verify_hint">%1$s wants to make sure you are a person. Complete the check below (sometimes it passes by itself): the story opens automatically and, for a while, the next ones from this site will load by themselves.</string>
     <string name="notice_verify">“%1$s”: the site asks for an anti-bot check, skipped.</string>
     <string name="verify_open">Open</string>
+
+    <!-- Page inspector: picking paragraphs for a rule -->
+    <string name="inspector_open">Create rule from paragraphs</string>
+    <string name="inspector_from_rule">Pick from page</string>
+    <string name="inspector_title">Pick paragraphs</string>
+    <string name="inspector_hint">Tap an id (#) or a class (.) to take every element with that name. The paragraphs the rule would take are highlighted. Tap the text to see its containers. The list opens at the start of the story: menus and notices are above. Names with long numbers usually change with every story.</string>
+    <string name="inspector_browser">Text missing? Use the browser engine</string>
+    <string name="inspector_include">Include</string>
+    <string name="inspector_exclude">Exclude</string>
+    <string name="inspector_containers">Containers</string>
+    <string name="inspector_none">Nothing selected</string>
+    <string name="inspector_taken">Paragraphs taken: %1$d of %2$d</string>
+    <string name="inspector_done">Create rule</string>
+    <string name="inspector_remove">Remove</string>
+
+    <!-- App updates through Obtainium -->
+    <string name="section_updates">App updates</string>
+    <string name="obtainium_add">Add to Obtainium</string>
+    <string name="obtainium_desc">Obtainium tells you when a new version of Distilla is on GitHub, and installs it. The entry is created already filled in: you only confirm it.</string>
+    <string name="obtainium_missing">Obtainium is not installed: opening its download page.</string>
 </resources>

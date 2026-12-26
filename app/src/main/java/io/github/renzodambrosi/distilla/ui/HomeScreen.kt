@@ -35,6 +35,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -118,6 +119,9 @@ fun HomeScreen(vm: MainViewModel) {
                     )
                     Button(onClick = { vm.open(url) }, enabled = url.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.read))
+                    }
+                    OutlinedButton(onClick = { vm.inspectUrl(url) }, enabled = url.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.inspector_open))
                     }
                     Text(
                         stringResource(R.string.sites_configured, rules.size),

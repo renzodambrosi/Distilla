@@ -23,6 +23,8 @@ import io.github.renzodambrosi.distilla.core.HttpErrorException
 import io.github.renzodambrosi.distilla.core.History
 import io.github.renzodambrosi.distilla.core.HistoryEntry
 import io.github.renzodambrosi.distilla.core.ImportResult
+import io.github.renzodambrosi.distilla.core.InspectorPicks
+import io.github.renzodambrosi.distilla.core.PageInspector
 import io.github.renzodambrosi.distilla.core.PlayQueue
 import io.github.renzodambrosi.distilla.core.QueueItem
 import io.github.renzodambrosi.distilla.core.SitesJson
@@ -46,12 +48,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import org.jsoup.HttpStatusException
 import org.jsoup.Jsoup
 import org.jsoup.UnsupportedMimeTypeException
+import org.jsoup.nodes.Document
 import java.net.MalformedURLException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -59,7 +63,7 @@ import java.text.DateFormat
 import java.util.Date
 import javax.net.ssl.SSLException
 
-enum class Screen { HOME, READER, SETTINGS, QUEUE }
+enum class Screen { HOME, READER, SETTINGS, QUEUE, INSPECTOR }
 
 /** The listening queue as seen by the screens (from the MediaController). */
 data class NowPlaying(
@@ -84,6 +88,18 @@ sealed interface ReaderState {
     /** The site's anti-bot check must be completed on screen ([userAgent]: the one to use). */
     data class NeedsVerification(val url: String, val userAgent: String?) : ReaderState {
         val host: String get() = runCatching { java.net.URI(url).host?.removePrefix("www.") }.getOrNull() ?: url
+    }
+}
+
+/** The page whose paragraphs are being picked for a rule. */
+sealed interface InspectorState {
+    data object Idle : InspectorState
+    data class Loading(val url: String, val withBrowser: Boolean = false) : InspectorState
+    /** [start]: paragraph where the story seems to begin. */
+    data class Loaded(val url: String, val page: PageInspector.Page, val withBrowser: Boolean, val start: Int) : InspectorState
+    data class Failed(val url: String, val message: String) : InspectorState
+    data class NeedsVerification(val url: String, val userAgent: String?) : InspectorState {
+        val host: String get() = UrlMatcher.hostOf(url)?.removePrefix("www.") ?: url
     }
 }
 
@@ -603,8 +619,169 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _rules.value = withContext(Dispatchers.IO) { repo.upsert(clean) }
             _draft.value = null
+            if (_screen.value == Screen.INSPECTOR) leaveInspectorAfterSave()
             // While reading, re-read the story with the new rule
-            if (_screen.value == Screen.READER) reload()
+            else if (_screen.value == Screen.READER) reload()
+        }
+    }
+
+    // ------------------------------------------------------------ page inspector
+
+    private val _inspector = MutableStateFlow<InspectorState>(InspectorState.Idle)
+    val inspector: StateFlow<InspectorState> = _inspector
+    private val _picks = MutableStateFlow(InspectorPicks())
+    val picks: StateFlow<InspectorPicks> = _picks
+    /** Paragraphs the rule would take with the current [picks]. */
+    private val _taken = MutableStateFlow<Set<Int>>(emptySet())
+    val taken: StateFlow<Set<Int>> = _taken
+
+    private var inspectJob: Job? = null
+    private var screenBeforeInspector = Screen.HOME
+    /** The rule the picks will go into; null until the page's address is known. */
+    private var inspectedDraft: RuleDraft? = null
+    /** The editor to go back to, when the inspector was opened from there. */
+    private var draftBeforeInspector: RuleDraft? = null
+
+    /** Home: picks paragraphs of any story for the site's rule (the existing one, or a new one). */
+    fun inspectUrl(rawUrl: String) {
+        inspectedDraft = null
+        draftBeforeInspector = null
+        startInspector(rawUrl)
+    }
+
+    /** Rule editor: picks paragraphs of the test page; [rule] has the changes made so far. */
+    fun inspectForDraft(rule: SiteRule, testUrl: String) {
+        val draft = _draft.value?.copy(rule = rule, testUrl = testUrl) ?: return
+        _testResult.value = null
+        _draft.value = null
+        val s = _inspector.value
+        if (_screen.value == Screen.INSPECTOR) {
+            // Back to the page just inspected, with the selectors as edited by hand
+            inspectedDraft = draft
+            _picks.value = InspectorPicks.of(rule)
+            if (s !is InspectorState.Loaded || s.url != testUrl.trim() || rule.useBrowser && !s.withBrowser) loadInspector(testUrl)
+            return
+        }
+        draftBeforeInspector = draft
+        // The XPath guessed by automatic detection would only get in the way of the picks
+        val guessed = (_reader.value as? ReaderState.Loaded)?.article?.suggestedXpath
+        inspectedDraft = if (draft.isNew && rule.xpath == guessed) draft.copy(rule = rule.copy(xpath = "")) else draft
+        startInspector(testUrl)
+    }
+
+    private fun startInspector(rawUrl: String) {
+        screenBeforeInspector = _screen.value
+        _picks.value = inspectedDraft?.let { InspectorPicks.of(it.rule) } ?: InspectorPicks()
+        _screen.value = Screen.INSPECTOR
+        loadInspector(rawUrl)
+    }
+
+    private fun loadInspector(rawUrl: String) {
+        val typed = rawUrl.trim().let { if (it.startsWith("http", true)) it else "https://$it" }
+        inspect(typed) {
+            val url = loader.resolve(typed)
+            val draft = inspectedDraft ?: draftFor(url).also {
+                inspectedDraft = it
+                _picks.value = InspectorPicks.of(it.rule)
+            }
+            _inspector.value = InspectorState.Loading(url, withBrowser = draft.rule.useBrowser)
+            val stages = object : ArticleLoader.Stages {
+                override fun usingBrowser(url: String) { _inspector.value = InspectorState.Loading(url, withBrowser = true) }
+            }
+            try {
+                loader.loadDocument(url, draft.rule, stages)
+            } catch (e: ChallengeRequiredException) {
+                _inspector.value = InspectorState.NeedsVerification(url, e.userAgent)
+                null
+            }
+        }
+    }
+
+    /** Loads a page with [load] (null = nothing to show yet) and keeps [taken] up to date with the picks. */
+    private fun inspect(url: String, load: suspend () -> Pair<Document, Boolean>?) {
+        inspectJob?.cancel()
+        _taken.value = emptySet()
+        _inspector.value = InspectorState.Loading(url)
+        inspectJob = viewModelScope.launch {
+            val page = try {
+                val (doc, withBrowser) = load() ?: return@launch
+                val page = withContext(Dispatchers.Default) { PageInspector.inspect(doc) }
+                val rule = inspectedDraft?.rule ?: SiteRule(pattern = "")
+                val start = withContext(Dispatchers.Default) { PageInspector.storyStart(page, rule) }
+                val pageUrl = doc.location().ifBlank { url }
+                inspectedDraft = inspectedDraft?.copy(testUrl = pageUrl)
+                _inspector.value = InspectorState.Loaded(pageUrl, page, withBrowser, start)
+                page
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _inspector.value = InspectorState.Failed(url, describe(e))
+                return@launch
+            }
+            _picks.collectLatest { p ->
+                _taken.value = withContext(Dispatchers.Default) {
+                    PageInspector.taken(page, p.applyTo(inspectedDraft?.rule ?: SiteRule(pattern = "")))
+                }
+            }
+        }
+    }
+
+    /** The site's rule if there is one, else a new one with the usual pattern. */
+    private fun draftFor(url: String): RuleDraft {
+        UrlMatcher.findRule(_rules.value, url)?.let { return RuleDraft(it, isNew = false, testUrl = url) }
+        val host = UrlMatcher.hostOf(url)?.removePrefix("www.").orEmpty()
+        return RuleDraft(SiteRule(name = host, pattern = UrlMatcher.suggestPattern(url)), isNew = true, testUrl = url)
+    }
+
+    /** [withBrowser]: for pages whose text is added by JavaScript; the rule will need it too. */
+    fun reloadInspector(withBrowser: Boolean = false) {
+        val url = when (val s = _inspector.value) {
+            is InspectorState.Loaded -> s.url
+            is InspectorState.Failed -> s.url
+            else -> return
+        }
+        if (withBrowser) inspectedDraft = inspectedDraft?.let { it.copy(rule = it.rule.copy(useBrowser = true)) }
+        loadInspector(url)
+    }
+
+    /** The user completed the anti-bot check: [html] is the real page. */
+    fun inspectorVerified(html: String, pageUrl: String) {
+        val s = _inspector.value as? InspectorState.NeedsVerification ?: return
+        inspect(s.url) { withContext(Dispatchers.Default) { Jsoup.parse(html, pageUrl) } to true }
+    }
+
+    fun togglePick(selector: String, asExclude: Boolean) { _picks.value = _picks.value.toggle(selector, asExclude) }
+    fun removePick(selector: String) { _picks.value = _picks.value.remove(selector) }
+    fun clearPickedXpath() { _picks.value = _picks.value.copy(xpath = "") }
+
+    /** Opens the editor filled in with the picks, over the inspector: Cancel comes back to it. */
+    fun ruleFromPicks() {
+        val draft = inspectedDraft ?: return
+        _testResult.value = null
+        _draft.value = draft.copy(rule = _picks.value.applyTo(draft.rule))
+    }
+
+    fun closeInspector() {
+        endInspector()
+        _draft.value = draftBeforeInspector
+        draftBeforeInspector = null
+    }
+
+    private fun endInspector() {
+        inspectJob?.cancel()
+        _inspector.value = InspectorState.Idle
+        _screen.value = screenBeforeInspector
+    }
+
+    /** Shows the result: the story read with the rule just saved. */
+    private fun leaveInspectorAfterSave() {
+        val url = inspectedDraft?.testUrl.orEmpty()
+        endInspector()
+        draftBeforeInspector = null
+        when (_screen.value) {
+            Screen.READER -> reload()
+            Screen.HOME -> if (url.isNotBlank()) open(url)
+            else -> Unit
         }
     }
 

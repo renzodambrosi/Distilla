@@ -266,15 +266,21 @@ fun RuleEditDialog(vm: MainViewModel, draft: RuleDraft) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedButton(
-                    onClick = { vm.testRule(testUrl, current()) },
-                    enabled = testUrl.isNotBlank() && valid && !testing,
-                ) {
-                    if (testing) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { vm.testRule(testUrl, current()) },
+                        enabled = testUrl.isNotBlank() && valid && !testing,
+                    ) {
+                        if (testing) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(stringResource(R.string.rule_test))
                     }
-                    Text(stringResource(R.string.rule_test))
+                    OutlinedButton(
+                        onClick = { vm.inspectForDraft(current(), testUrl) },
+                        enabled = testUrl.isNotBlank() && !testing,
+                    ) { Text(stringResource(R.string.inspector_from_rule)) }
                 }
                 testResult?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 

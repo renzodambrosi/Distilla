@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import io.github.renzodambrosi.distilla.R
+import org.json.JSONObject
 
 fun copyToClipboard(context: Context, text: String) {
     val cm = context.getSystemService(ClipboardManager::class.java)
@@ -38,6 +39,30 @@ fun openInBrowser(context: Context, url: String) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: ActivityNotFoundException) {
         Toast.makeText(context, R.string.no_browser, Toast.LENGTH_SHORT).show()
+    }
+}
+
+private const val REPO_URL = "https://github.com/renzodambrosi/Distilla"
+private const val OBTAINIUM_URL = "https://github.com/ImranR98/Obtainium/releases/latest"
+
+/**
+ * Hands Obtainium a ready-made entry for this app, so it follows the GitHub releases:
+ * Obtainium shows it and asks the user to confirm. Without Obtainium, opens its download page.
+ */
+fun addToObtainium(context: Context) {
+    val app = JSONObject()
+        .put("id", context.packageName)
+        .put("url", REPO_URL)
+        .put("author", "renzodambrosi")
+        .put("name", context.getString(R.string.app_name))
+        // A JSON object inside a string: it is the format Obtainium expects
+        .put("additionalSettings", "{}")
+    val link = Uri.parse("obtainium://app/" + Uri.encode(app.toString()))
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.obtainium_missing, Toast.LENGTH_LONG).show()
+        openInBrowser(context, OBTAINIUM_URL)
     }
 }
 

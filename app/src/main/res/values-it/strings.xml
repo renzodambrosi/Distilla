@@ -199,4 +199,24 @@
     <string name="verify_hint">%1$s vuole verificare che sei una persona. Completa la verifica qui sotto (a volte passa da sola): la notizia si apre automaticamente e, per un po\', le prossime di questo sito si caricheranno da sole.</string>
     <string name="notice_verify">«%1$s»: il sito chiede una verifica anti-bot, saltata.</string>
     <string name="verify_open">Apri</string>
+
+    <!-- Page inspector: picking paragraphs for a rule -->
+    <string name="inspector_open">Crea regola dai paragrafi</string>
+    <string name="inspector_from_rule">Scegli dalla pagina</string>
+    <string name="inspector_title">Scegli i paragrafi</string>
+    <string name="inspector_hint">Tocca un id (#) o una classe (.) per prendere tutti gli elementi con quel nome. In evidenza i paragrafi che la regola prenderebbe. Tocca il testo per vedere i contenitori. L\'elenco si apre all\'inizio della notizia: menu e avvisi sono più su. I nomi con numeri lunghi di solito cambiano a ogni notizia.</string>
+    <string name="inspector_browser">Manca del testo? Usa il motore browser</string>
+    <string name="inspector_include">Includi</string>
+    <string name="inspector_exclude">Escludi</string>
+    <string name="inspector_containers">Contenitori</string>
+    <string name="inspector_none">Nessuna selezione</string>
+    <string name="inspector_taken">Paragrafi presi: %1$d di %2$d</string>
+    <string name="inspector_done">Crea regola</string>
+    <string name="inspector_remove">Togli</string>
+
+    <!-- App updates through Obtainium -->
+    <string name="section_updates">Aggiornamenti dell\'app</string>
+    <string name="obtainium_add">Aggiungi a Obtainium</string>
+    <string name="obtainium_desc">Obtainium ti avvisa quando su GitHub esce una nuova versione di Distilla e la installa. La definizione viene creata già compilata: devi solo confermarla.</string>
+    <string name="obtainium_missing">Obtainium non è installato: apro la pagina per scaricarlo.</string>
 </resources>

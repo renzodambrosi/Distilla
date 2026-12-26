@@ -21,12 +21,14 @@ fun DistillaApp(vm: MainViewModel, onExit: () -> Unit) {
         )
         Screen.SETTINGS -> SettingsScreen(vm = vm, onBack = vm::closeSettings)
         Screen.QUEUE -> QueueScreen(vm = vm, onBack = vm::closeQueue)
+        Screen.INSPECTOR -> InspectorScreen(vm)
     }
 
     draft?.let { RuleEditDialog(vm, it) }
 
-    // A background sync must not interrupt reading: conflicts wait until the user leaves the reader.
-    if (conflictDialog && conflicts.isNotEmpty() && screen != Screen.READER && draft == null) {
+    // A background sync must not interrupt reading: conflicts wait until the user leaves the reader
+    // (or the page inspector).
+    if (conflictDialog && conflicts.isNotEmpty() && screen != Screen.READER && screen != Screen.INSPECTOR && draft == null) {
         ConflictDialog(
             conflict = conflicts.first(),
             position = conflictTotal - conflicts.size + 1,

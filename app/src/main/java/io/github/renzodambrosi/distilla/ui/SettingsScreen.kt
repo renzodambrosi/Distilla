@@ -250,6 +250,19 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 }
             }
             item { HorizontalDivider() }
+
+            // App updates from GitHub, through Obtainium
+            item { SectionTitle(stringResource(R.string.section_updates)) }
+            item {
+                OutlinedButton(onClick = { addToObtainium(context) }) { Text(stringResource(R.string.obtainium_add)) }
+                Text(
+                    stringResource(R.string.obtainium_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            item { HorizontalDivider() }
             item { SectionTitle(stringResource(R.string.section_sites, rules.size)) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

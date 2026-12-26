@@ -113,6 +113,17 @@ Il modo più rapido per crearne una: apri una notizia, tocca **Crea regola**. L'
 
 `*` = qualsiasi sequenza di caratteri, `?` = un carattere; maiuscole e minuscole sono ignorate. Se più regole corrispondono vince la più specifica.
 
+### Creare una regola scegliendo i paragrafi
+
+Nella schermata iniziale incolla l'URL di una notizia e tocca **Crea regola dai paragrafi** (oppure, nell'editor di una regola, **Scegli dalla pagina**). L'app mostra tutto il testo della pagina, paragrafo per paragrafo, con gli id (`#nome`) e le classi (`.nome`) che lo contraddistinguono:
+
+- tocca un id o una classe per raccoglierlo tra quelli da **includere** o da **escludere**; `.contenitore p` prende tutti i paragrafi di quel contenitore;
+- i paragrafi che la regola prenderebbe si evidenziano a ogni tocco;
+- tocca il testo per vederlo intero e per scegliere tra i contenitori che lo racchiudono;
+- **Crea regola** apre l'editor già compilato, da ritoccare, provare e salvare. Se per il sito c'è già una regola, si parte da quella.
+
+I nomi con numeri lunghi (es. `#post-48213`) di solito cambiano a ogni notizia: meglio evitarli.
+
 ### Come la regola sceglie il testo
 
 Ogni regola ha tre campi, tutti facoltativi (ne serve almeno uno):
@@ -207,6 +218,7 @@ app/src/main/java/io/github/renzodambrosi/distilla/
 │   ├── TextRenderer.kt      HTML → testo semplice
 │   ├── UrlMatcher.kt        pattern con wildcard
 │   ├── SitesJson.kt         formato sites.json
+│   ├── PageInspector.kt     paragrafi di una pagina con id e classi
 │   ├── RuleMerger.kt        unione con Git e conflitti
 │   ├── SpeechText.kt        testo diviso in paragrafi per la voce
 │   ├── LanguageDetector.kt  lingua del testo e scelta della voce
@@ -274,7 +286,7 @@ Il workflow si ferma senza pubblicare se il tag non corrisponde a `versionName`,
 Note:
 - Non sostituire l'APK di una versione già pubblicata: per una correzione fai una nuova versione (es. `1.1.1`).
 - Nelle note di ogni release c'è l'impronta SHA-256 del certificato di firma: è la stessa per sempre e permette di verificare che l'APK sia tuo (per esempio con AppVerifier).
-- Con le release fatte così, gli utenti possono ricevere gli aggiornamenti con [Obtainium](https://github.com/ImranR98/Obtainium) indicando l'indirizzo del repository.
+- Con le release fatte così, gli utenti possono ricevere gli aggiornamenti con [Obtainium](https://github.com/ImranR98/Obtainium) indicando l'indirizzo del repository. In Distilla, *Impostazioni → Aggiungi a Obtainium* crea la definizione già compilata.
 - F-Droid compila da solo dai tag e firma con la propria chiave: chi installa da F-Droid non può aggiornare con l'APK di GitHub, e viceversa, senza prima disinstallare.
 
 ## Pubblicazione su Google Play
