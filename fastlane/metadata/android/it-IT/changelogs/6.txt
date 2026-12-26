@@ -1,0 +1,1 @@
+Nuovo strumento per creare le regole: apri una notizia, vedi tutto il testo della pagina con id e classi di ogni paragrafo e tocca quelli da includere o escludere. In Impostazioni, il pulsante «Aggiungi a Obtainium» tiene aggiornata l'app da GitHub.

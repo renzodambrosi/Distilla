@@ -1,0 +1,1 @@
+New tool to create rules: open a story, see all the text of the page with the id and classes of each paragraph, and tap the ones to include or exclude. In Settings, "Add to Obtainium" keeps the app updated from GitHub.
